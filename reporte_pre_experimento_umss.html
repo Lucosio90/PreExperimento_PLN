@@ -1,0 +1,185 @@
+
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <title>Reporte Pre-Experimento PLN - UMSS</title>
+        <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; color: #333; margin: 0; padding: 30px; }
+            .container { max-width: 1100px; margin: 0 auto; background: #ffffff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+            .header { border-bottom: 3px solid #004085; padding-bottom: 15px; margin-bottom: 25px; }
+            .header h1 { color: #004085; margin: 0 0 5px 0; font-size: 24px; }
+            .header p { color: #6c757d; margin: 0; font-size: 14px; }
+            
+            .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+            .kpi-card { background: #f8f9fa; border-left: 5px solid #004085; padding: 18px; border-radius: 8px; }
+            .kpi-title { font-size: 13px; color: #6c757d; text-transform: uppercase; font-weight: bold; }
+            .kpi-value { font-size: 26px; font-weight: bold; color: #111; margin-top: 5px; }
+            .kpi-target { font-size: 12px; color: #28a745; font-weight: 600; margin-top: 3px; }
+
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+            th { background-color: #004085; color: white; text-align: left; padding: 12px; font-weight: 600; }
+            td { padding: 12px; border-bottom: 1px solid #e9ecef; vertical-align: middle; }
+            tr:hover { background-color: #f1f5f9; }
+
+            .badge { padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 11px; display: inline-block; letter-spacing: 0.5px; }
+            .badge-alta { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+            .badge-media { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+            .badge-baja { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+            
+            .text-success { color: #28a745; }
+            .text-danger { color: #dc3545; }
+            .text-italic { font-style: italic; color: #495057; }
+            .footer { margin-top: 30px; text-align: center; color: #adb5bd; font-size: 12px; border-top: 1px solid #e9ecef; padding-top: 15px; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>Reporte Ejecutivo Pre-Experimento PLN</h1>
+                <p><strong>Estudiante:</strong> Luciana Cosio Marañon | <strong>Proyecto:</strong> Triaje Inteligente de Audios de Auxilio | UMSS 2026</p>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card" style="border-left-color: #17a2b8;">
+                    <div class="kpi-title">Latencia Promedio (TMR)</div>
+                    <div class="kpi-value">6.87 s</div>
+                    <div class="kpi-target">⚠️ Evaluado en CPU</div>
+                </div>
+                <div class="kpi-card" style="border-left-color: #28a745;">
+                    <div class="kpi-title">Precisión del Triaje (F1-Score)</div>
+                    <div class="kpi-value">100.0%</div>
+                    <div class="kpi-target">✔ Cumple meta (> 85%)</div>
+                </div>
+                <div class="kpi-card" style="border-left-color: #6c757d;">
+                    <div class="kpi-title">Audios Procesados</div>
+                    <div class="kpi-value">10</div>
+                    <div class="kpi-target">Muestra de Prueba Local</div>
+                </div>
+            </div>
+
+            <h2>Resultados Detallados de Transcripción y Triaje</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nº</th>
+                        <th>Archivo</th>
+                        <th>Transcripción (Voice-to-Text)</th>
+                        <th>Prioridad</th>
+                        <th>Palabras Clave Detectadas</th>
+                        <th>Latencia</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+        <tr>
+            <td><strong>1</strong></td>
+            <td><code>01_baja_encomienda.mp3.ogg</code></td>
+            <td class="text-italic">"hola, buenas tardes. deje encargado en comienda la recepción del bloque b del condominio. saben si ya la registraron."</td>
+            <td><span class="badge badge-baja">BAJA</span></td>
+            <td><small>Sin palabras de riesgo</small></td>
+            <td><strong>7.36s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>2</strong></td>
+            <td><code>02_media_perro.mp3.ogg</code></td>
+            <td class="text-italic">"atención a seguridad, se salió mi perro, rosa grande, de la casa de la organización y anda suelta asustado cerca del parque central. por favor estén atentos."</td>
+            <td><span class="badge badge-media">MEDIA</span></td>
+            <td><small>asustado, perro</small></td>
+            <td><strong>7.23s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>3</strong></td>
+            <td><code>03_baja_llaves.mp3.ogg</code></td>
+            <td class="text-italic">"buenas noches, encontré estas llaves tiradas cerca de la entrada del condominio y las estoy dejando aquí en la garita de seguridad para el dueño."</td>
+            <td><span class="badge badge-baja">BAJA</span></td>
+            <td><small>Sin palabras de riesgo</small></td>
+            <td><strong>6.28s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>4</strong></td>
+            <td><code>04_media_discusion.mp3.ogg</code></td>
+            <td class="text-italic">"hay una discusión muy fuerte y empujones entre varias personas cerca de las canchas del campus. parece que van a pelear."</td>
+            <td><span class="badge badge-media">MEDIA</span></td>
+            <td><small>discusion, empujones</small></td>
+            <td><strong>6.43s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>5</strong></td>
+            <td><code>05_alta_sospechosos.mp3.ogg</code></td>
+            <td class="text-italic">"en el parqueo privado del condominio hay un auto desconocido con dos personas, merodeando e intentando abrir los vehículos."</td>
+            <td><span class="badge badge-alta">ALTA</span></td>
+            <td><small>abrir, abrir los vehiculos</small></td>
+            <td><strong>6.42s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>6</strong></td>
+            <td><code>06_alta_asalto_facu.mp3.ogg</code></td>
+            <td class="text-italic">"auxilios le están asaltando a un estudiante a la puerta de la facultad. un tipo la corraló con un cuchillo, le está quitando su laptop, mandan ayuda, rápido."</td>
+            <td><span class="badge badge-alta">ALTA</span></td>
+            <td><small>cuchillo, asaltando, auxilio</small></td>
+            <td><strong>6.71s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>7</strong></td>
+            <td><code>07_alta_cuchillo_herido.mp3.ogg</code></td>
+            <td class="text-italic">"auxilio, un sujeto con un cuchillo, ataca una vecina cerca del parque de la organización y hay una persona herida, manden ayuda rápido."</td>
+            <td><span class="badge badge-alta">ALTA</span></td>
+            <td><small>cuchillo, herida, auxilio</small></td>
+            <td><strong>6.61s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>8</strong></td>
+            <td><code>08_media_trepar_malla.mp3.ogg</code></td>
+            <td class="text-italic">"mánden ayuda, hay dos tipos queriendo atrepar la malla de la ciclovia, manden a los guardias rápido."</td>
+            <td><span class="badge badge-media">MEDIA</span></td>
+            <td><small>trepar, malla</small></td>
+            <td><strong>6.45s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>9</strong></td>
+            <td><code>09_media_intento_salto_muro.mp3.ogg</code></td>
+            <td class="text-italic">"atención, seguridad. desde mi ventana estoy viendo un tipo con capucha negra que está melodeando cerca de la malla perimétrica trasera y parece que quiere trepar el muro. vengan a revisar rápido."</td>
+            <td><span class="badge badge-media">MEDIA</span></td>
+            <td><small>trepar, malla, muro</small></td>
+            <td><strong>7.51s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+        <tr>
+            <td><strong>10</strong></td>
+            <td><code>10_baja_mochila_olvidada.mp3.ogg</code></td>
+            <td class="text-italic">"buenas tardes a la guardia de la facultad de tecnología. encontré una mochila negra con cuadernos olvidada en el aula 624 del bloque nuevo. la estoy dejando en recepción de decanatura para que el estudiante la busque."</td>
+            <td><span class="badge badge-baja">BAJA</span></td>
+            <td><small>Sin palabras de riesgo</small></td>
+            <td><strong>7.7s</strong></td>
+            <td class="text-success"><strong>✔ SI</strong></td>
+        </tr>
+        
+                </tbody>
+            </table>
+
+            <div class="footer">
+                Generado automáticamente por el motor de evaluación Whisper + PLN | Universidad Mayor de San Simón
+            </div>
+        </div>
+    </body>
+    </html>
+    
