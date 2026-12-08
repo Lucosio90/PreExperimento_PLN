@@ -1,23 +1,97 @@
+import io
 import os
 import time
 import pandas as pd
+import spacy
 import whisper
 import soundfile as sf
 import torch
 import numpy as np
 
+# Configuración del motor PLN y dataset de referencia
+MODELO_WHISPER_DEFECTO = "small"
+DIRECTORIO_AUDIOS_DEFECTO = "./audios_prueba"
+ARCHIVOS_DATASET_N10 = [
+    "01_baja_encomienda.mp3.ogg",
+    "02_media_perro.mp3.ogg",
+    "03_baja_llaves.mp3.ogg",
+    "04_media_discusion.mp3.ogg",
+    "05_alta_sospechosos.mp3.ogg",
+    "06_alta_asalto_facu.mp3.ogg",
+    "07_alta_cuchillo_herido.mp3.ogg",
+    "08_media_trepar_malla.mp3.ogg",
+    "09_media_intento_salto_muro.mp3.ogg",
+    "10_baja_mochila_olvidada.mp3.ogg",
+]
+
+PROMPT_CONTEXTO = (
+    "Reporte de auxilio, urbanización, condominio, garita de seguridad, llaves, "
+    "recepción, empujones, sospechosos, cuchillo, malla, facultad, decanatura."
+)
+
+# Diccionario léxico-semántico determinista de riesgo
+PALABRAS_ALTA = [
+    "arma", "pistola", "cuchillo", "asaltando", "asalto", "robando", "herido", "herida",
+    "sangre", "disparo", "auxilio", "matar", "me estan siguiendo", "panico",
+    "emergencia", "socorro", "abrir", "abrir los vehiculos", "atacó", "ataco"
+]
+PALABRAS_MEDIA = [
+    "sospechoso", "sospechosos", "siguiendo", "asustada", "asustado", "peleando",
+    "gritando", "merodeando", "robo", "hurto", "extraviado", "discusion",
+    "empujones", "perro", "desconocido", "trepar", "malla", "muro"
+]
+
+LEMAS_ALTA = {
+    "asaltar": "asaltando",
+    "atacar": "ataco",
+    "herir": "herido",
+    "disparar": "disparo",
+    "matar": "matar",
+}
+LEMAS_MEDIA = {
+    "pelear": "peleando",
+    "gritar": "gritando",
+    "merodear": "merodeando",
+    "asustar": "asustado",
+    "extraviar": "extraviado",
+    "empujon": "empujones",
+}
+
+ETIQUETAS_SEVERIDAD = {
+    "ALTA": {"criticidad": "Criticidad Alta", "color": "rojo"},
+    "MEDIA": {"criticidad": "Criticidad Media", "color": "amarillo"},
+    "BAJA": {"criticidad": "Criticidad Baja", "color": "verde"},
+}
+
+_MODELO_WHISPER_CACHE = None
+_MODELO_SPACY_CACHE = None
 
 
-def cargar_audio_con_soundfile(ruta_audio):
-    """Carga audio usando soundfile nativo sin depender de dependencias externas."""
-    data, samplerate = sf.read(ruta_audio)
-    
+def normalizar_texto(texto):
+    """Normaliza texto a minúsculas sin tildes para emparejamiento léxico-semántico."""
+    return (
+        (texto or "")
+        .strip()
+        .lower()
+        .replace("á", "a")
+        .replace("é", "e")
+        .replace("í", "i")
+        .replace("ó", "o")
+        .replace("ú", "u")
+        .replace("ü", "u")
+    )
+
+
+def _remuestrear_a_16khz_mono(data, samplerate):
+    """Convierte audio a mono float32 remuestreado a 16 kHz en RAM usando PyTorch."""
     if len(data.shape) > 1:
         data = np.mean(data, axis=1)
 
     if samplerate != 16000:
         tensor_audio = torch.from_numpy(data).float()
         num_samples_target = int(len(data) * 16000 / samplerate)
+        if num_samples_target < 1:
+            raise ValueError("El audio recibido está vacío o es demasiado corto.")
         tensor_audio = torch.nn.functional.interpolate(
             tensor_audio.unsqueeze(0).unsqueeze(0),
             size=num_samples_target,
@@ -27,6 +101,125 @@ def cargar_audio_con_soundfile(ruta_audio):
         data = tensor_audio.numpy()
 
     return data.astype("float32")
+
+
+def cargar_audio_con_soundfile(ruta_audio):
+    """Carga audio usando soundfile nativo sin depender de dependencias externas."""
+    data, samplerate = sf.read(ruta_audio)
+    return _remuestrear_a_16khz_mono(data, samplerate)
+
+
+def cargar_audio_desde_bytes(audio_bytes):
+    """Carga audio en memoria RAM desde bytes usando soundfile y PyTorch sin FFmpeg."""
+    if not audio_bytes:
+        raise ValueError("No se recibieron bytes de audio.")
+    with io.BytesIO(audio_bytes) as buffer:
+        data, samplerate = sf.read(buffer)
+    return _remuestrear_a_16khz_mono(data, samplerate)
+
+
+def cargar_modelo_whisper(nombre_modelo=MODELO_WHISPER_DEFECTO):
+    """Carga y cachea el modelo OpenAI Whisper en memoria."""
+    global _MODELO_WHISPER_CACHE
+    if _MODELO_WHISPER_CACHE is None:
+        _MODELO_WHISPER_CACHE = whisper.load_model(nombre_modelo)
+    return _MODELO_WHISPER_CACHE
+
+
+def cargar_modelo_spacy():
+    """Carga y cachea el modelo spaCy en español (es_core_news_sm o blank)."""
+    global _MODELO_SPACY_CACHE
+    if _MODELO_SPACY_CACHE is None:
+        try:
+            _MODELO_SPACY_CACHE = spacy.load("es_core_news_sm")
+        except OSError:
+            _MODELO_SPACY_CACHE = spacy.blank("es")
+    return _MODELO_SPACY_CACHE
+
+
+def transcribir_audio(audio_array, model=None, prompt_contexto=PROMPT_CONTEXTO):
+    """Transcribe un arreglo float32 a 16 kHz usando OpenAI Whisper."""
+    modelo_activo = model if model is not None else cargar_modelo_whisper()
+    res_transcripcion = modelo_activo.transcribe(
+        audio_array,
+        language="es",
+        fp16=False,
+        initial_prompt=prompt_contexto,
+    )
+    return res_transcripcion["text"].strip().lower()
+
+
+def _detectar_coincidencias(texto_limpio, lemas_doc, palabras_clave, mapa_lemas):
+    """Detecta coincidencias deterministas por frase/término y lemas spaCy."""
+    coincidencias = []
+    for palabra in palabras_clave:
+        palabra_norm = normalizar_texto(palabra)
+        if palabra_norm in texto_limpio and palabra not in coincidencias:
+            coincidencias.append(palabra)
+
+    for lema in lemas_doc:
+        etiqueta = mapa_lemas.get(lema)
+        if etiqueta and etiqueta not in coincidencias:
+            coincidencias.append(etiqueta)
+    return coincidencias
+
+
+def clasificar_severidad_spacy(texto_transcrito, nlp=None):
+    """Clasifica severidad con spaCy y el diccionario léxico-semántico determinista."""
+    modelo_nlp = nlp if nlp is not None else cargar_modelo_spacy()
+    texto_limpio = normalizar_texto(texto_transcrito)
+    doc = modelo_nlp(texto_limpio)
+    lemas_doc = [normalizar_texto(token.lemma_ or token.text) for token in doc if not token.is_space]
+
+    coincidencias_alta = _detectar_coincidencias(texto_limpio, lemas_doc, PALABRAS_ALTA, LEMAS_ALTA)
+    coincidencias_media = _detectar_coincidencias(texto_limpio, lemas_doc, PALABRAS_MEDIA, LEMAS_MEDIA)
+
+    if coincidencias_alta:
+        prioridad = "ALTA"
+        detalles_kw = ", ".join(coincidencias_alta)
+    elif coincidencias_media:
+        prioridad = "MEDIA"
+        detalles_kw = ", ".join(coincidencias_media)
+    else:
+        prioridad = "BAJA"
+        detalles_kw = "Sin palabras de riesgo"
+
+    meta = ETIQUETAS_SEVERIDAD[prioridad]
+    return {
+        "prioridad": prioridad,
+        "criticidad": meta["criticidad"],
+        "color": meta["color"],
+        "palabras_clave": detalles_kw,
+        "lemas_spacy": lemas_doc,
+    }
+
+
+def procesar_audio_en_ram(audio_bytes, model=None, nlp=None):
+    """Ejecuta el pipeline completo (RAM -> Whisper -> spaCy) midiendo la latencia TMR."""
+    t_inicio = time.perf_counter()
+    audio_array = cargar_audio_desde_bytes(audio_bytes)
+    texto_transcrito = transcribir_audio(audio_array, model=model)
+    clasificacion = clasificar_severidad_spacy(texto_transcrito, nlp=nlp)
+    latencia_seg = round(time.perf_counter() - t_inicio, 2)
+    return {
+        "texto_transcrito": texto_transcrito,
+        "latencia_segundos": latencia_seg,
+        **clasificacion,
+    }
+
+
+def procesar_archivo_audio(ruta_audio, model=None, nlp=None):
+    """Ejecuta el pipeline completo sobre un archivo de audio usando soundfile y PyTorch."""
+    t_inicio = time.perf_counter()
+    audio_array = cargar_audio_con_soundfile(ruta_audio)
+    texto_transcrito = transcribir_audio(audio_array, model=model)
+    clasificacion = clasificar_severidad_spacy(texto_transcrito, nlp=nlp)
+    latencia_seg = round(time.perf_counter() - t_inicio, 2)
+    return {
+        "texto_transcrito": texto_transcrito,
+        "latencia_segundos": latencia_seg,
+        **clasificacion,
+    }
 
 def generar_reporte_html(df, latencia_prom, precision_f1, archivo_html="reporte_pre_experimento_umss.html"):
     """Genera un reporte web HTML visualmente atractivo e interactivo."""
@@ -149,29 +342,18 @@ def ejecutar_pre_experimento():
     print("   PRE-EXPERIMENTO: TRIAJE INTELIGENTE DE AUDIOS DE AUXILIO (PLN)")
     print("=" * 75)
     
-    # 1. Cargar modelo Whisper
-    print("\n[1/5] Cargando modelo de Inteligencia Artificial (OpenAI Whisper small)...")
+    # 1. Cargar modelos Whisper y spaCy
+    print("\n[1/5] Cargando modelo de Inteligencia Artificial (OpenAI Whisper small) + spaCy...")
     try:
-        model = whisper.load_model("small")
-        print("  ✓ Modelo 'small' de IA cargado con éxito en memoria.")
+        model = cargar_modelo_whisper(MODELO_WHISPER_DEFECTO)
+        nlp = cargar_modelo_spacy()
+        print("  ✓ Modelos Whisper 'small' y spaCy cargados con éxito en memoria.")
     except Exception as e:
-        print(f"   Error al cargar Whisper: {e}")
+        print(f"   Error al cargar modelos: {e}")
         return
 
-    # 2. Diccionario de Palabras Clave de Riesgo
-    PALABRAS_ALTA = [
-        "arma", "pistola", "cuchillo", "asaltando", "asalto", "robando", "herido", "herida",
-        "sangre", "disparo", "auxilio", "matar", "me estan siguiendo", "panico", 
-        "emergencia", "socorro", "abrir", "abrir los vehiculos", "atacó", "ataco"
-    ]
-    PALABRAS_MEDIA = [
-        "sospechoso", "sospechosos", "siguiendo", "asustada", "asustado", "peleando", 
-        "gritando", "merodeando", "robo", "hurto", "extraviado", "discusion", 
-        "empujones", "perro", "desconocido", "trepar", "malla", "muro"
-    ]
-
-    # 3. Carpeta de audios
-    directorio_audios = "./audios_prueba"
+    # 2. Carpeta de audios
+    directorio_audios = DIRECTORIO_AUDIOS_DEFECTO
     if not os.path.exists(directorio_audios):
         print(f"\n No se encontró la carpeta '{directorio_audios}'.")
         return
@@ -187,41 +369,14 @@ def ejecutar_pre_experimento():
     resultados = []
     aciertos_triaje = 0
 
-    prompt_contexto = "Reporte de auxilio, urbanización, condominio, garita de seguridad, llaves, recepción, empujones, sospechosos, cuchillo, malla, facultad, decanatura."
-
-    # 4. Bucle experimental
+    # 3. Bucle experimental
     for i, archivo in enumerate(archivos, 1):
         ruta_audio = os.path.join(directorio_audios, archivo)
-        
-        t_inicio = time.time()
-        
-        audio_array = cargar_audio_con_soundfile(ruta_audio)
-        
-        res_transcripcion = model.transcribe(
-            audio_array, 
-            language="es", 
-            fp16=False,
-            initial_prompt=prompt_contexto
-        )
-        texto_transcrito = res_transcripcion["text"].strip().lower()
-        
-        texto_limpio = texto_transcrito.replace('á', 'a').replace('é', 'e').replace('í', 'i').replace('ó', 'o').replace('ú', 'u')
-
-        coincidencias_alta = [p for p in PALABRAS_ALTA if p in texto_limpio]
-        coincidencias_media = [p for p in PALABRAS_MEDIA if p in texto_limpio]
-        
-        if coincidencias_alta:
-            prioridad_detectada = "ALTA"
-            detalles_kw = ", ".join(coincidencias_alta)
-        elif coincidencias_media:
-            prioridad_detectada = "MEDIA"
-            detalles_kw = ", ".join(coincidencias_media)
-        else:
-            prioridad_detectada = "BAJA"
-            detalles_kw = "Sin palabras de riesgo"
-
-        t_fin = time.time()
-        latencia_seg = round(t_fin - t_inicio, 2)
+        resultado = procesar_archivo_audio(ruta_audio, model=model, nlp=nlp)
+        texto_transcrito = resultado["texto_transcrito"]
+        prioridad_detectada = resultado["prioridad"]
+        detalles_kw = resultado["palabras_clave"]
+        latencia_seg = resultado["latencia_segundos"]
 
         nombre_lower = archivo.lower()
         if "alta" in nombre_lower:

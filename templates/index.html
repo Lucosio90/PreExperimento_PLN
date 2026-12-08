@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alerta Segura UMSS — Plataforma Multiorganización PLN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <!-- ==================== VISTA 1: BIENVIDA Y AUTENTICACIÓN DUAL ==================== -->
+    <div id="auth-view" class="auth-backdrop">
+        <section class="auth-card" aria-label="Bienvenida y acceso a Alerta Segura">
+            <div class="auth-hero">
+                <span class="auth-pill">
+                    <i data-lucide="shield-alert" class="icon-xs"></i>
+                    <span>SEGURIDAD CIUDADANA</span>
+                </span>
+                <h1>Alerta Segura</h1>
+                <p>Conecta a tu comunidad o institución con tu consola de seguridad mediante un Código Único.</p>
+            </div>
+
+            <!-- Pestañas Crear Cuenta / Iniciar Sesión -->
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab active" data-auth-tab="register" role="tab" aria-selected="true">
+                    Crear Cuenta
+                </button>
+                <button type="button" class="auth-tab" data-auth-tab="login" role="tab" aria-selected="false">
+                    Iniciar Sesión
+                </button>
+            </div>
+
+            <!-- Selector de Rol -->
+            <div class="role-switch" aria-label="Seleccionar rol">
+                <button type="button" class="role-btn active" data-role="vecino">
+                    <span class="role-icon-box" aria-hidden="true">
+                        <i data-lucide="home" class="icon-md"></i>
+                    </span>
+                    <span class="role-text-col">
+                        <strong>Soy Vecino / Usuario</strong>
+                        <small>Unirme con Código Único</small>
+                    </span>
+                </button>
+                <button type="button" class="role-btn" data-role="seguridad">
+                    <span class="role-icon-box" aria-hidden="true">
+                        <i data-lucide="shield-alert" class="icon-md"></i>
+                    </span>
+                    <span class="role-text-col">
+                        <strong>Soy Personal de Seguridad</strong>
+                        <small>Crear o abrir consola</small>
+                    </span>
+                </button>
+            </div>
+
+            <div id="auth-error" class="auth-error-glass hidden" role="alert">
+                <i data-lucide="alert-circle" class="icon-sm"></i>
+                <span id="auth-error-text"></span>
+            </div>
+
+            <!-- Formulario Crear Cuenta: Opción B (Vecino) -->
+            <form id="form-register-vecino" class="auth-form" novalidate>
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="reg-vec-nombre">Nombre</label>
+                        <input id="reg-vec-nombre" type="text" placeholder="Ej. Luciana" required>
+                    </div>
+                    <div class="field">
+                        <label for="reg-vec-apellido">Apellido</label>
+                        <input id="reg-vec-apellido" type="text" placeholder="Ej. Cosio" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="reg-vec-telefono">Número de teléfono</label>
+                    <input id="reg-vec-telefono" type="tel" placeholder="Ej. 70712345" required>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label for="reg-vec-tipo">Tipo de entidad</label>
+                        <select id="reg-vec-tipo" required>
+                            {% for tipo in tipos_entidad %}
+                            <option value="{{ tipo }}">{{ tipo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="reg-vec-codigo">Código Único</label>
+                        <input id="reg-vec-codigo" type="text" placeholder="Ej. COND-4821" style="text-transform: uppercase;" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="reg-vec-ubicacion" id="label-vec-ubicacion">Nro. de Casa / Bloque / Dpto.</label>
+                    <input id="reg-vec-ubicacion" type="text" placeholder="Ej. Bloque B - Casa 14" required>
+                </div>
+
+                <button type="submit" class="auth-submit-btn">
+                    <i data-lucide="check-circle-2" class="icon-sm"></i>
+                    <span>Registrarme y Entrar</span>
+                </button>
+            </form>
+
+            <!-- Formulario Crear Cuenta: Opción A (Personal de Seguridad - SOLO 2 CAMPOS) -->
+            <form id="form-register-seguridad" class="auth-form hidden" novalidate>
+                <div class="security-note">
+                    <i data-lucide="building-2" class="icon-sm"></i>
+                    <span>Registro simplificado: solo necesitas indicar tu entidad para generar tu Código Único de comunidad.</span>
+                </div>
+
+                <div class="field">
+                    <label for="reg-seg-tipo">Tipo de entidad</label>
+                    <select id="reg-seg-tipo" required>
+                        {% for tipo in tipos_entidad %}
+                        <option value="{{ tipo }}">{{ tipo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="reg-seg-nombre">Nombre de la entidad</label>
+                    <input id="reg-seg-nombre" type="text" placeholder="Ej. Condominio Las Flores / UMSS" required>
+                </div>
+
+                <button type="submit" class="auth-submit-btn auth-submit-sec">
+                    <i data-lucide="shield-alert" class="icon-sm"></i>
+                    <span>Crear Organización y Generar Código</span>
+                </button>
+            </form>
+
+            <!-- Formulario Iniciar Sesión (Vecino o Seguridad) -->
+            <form id="form-login" class="auth-form hidden" novalidate>
+                <div class="field">
+                    <label for="login-codigo">Código Único de la Organización</label>
+                    <input id="login-codigo" type="text" placeholder="Ej. COND-4821" style="text-transform: uppercase;" required>
+                </div>
+
+                <div class="field" id="login-telefono-group">
+                    <label for="login-telefono">Número de teléfono registrado</label>
+                    <input id="login-telefono" type="tel" placeholder="Ej. 70712345" required>
+                </div>
+
+                <button type="submit" class="auth-submit-btn">
+                    <i data-lucide="log-in" class="icon-sm"></i>
+                    <span>Iniciar Sesión</span>
+                </button>
+            </form>
+        </section>
+    </div>
+
+    <!-- ==================== VISTA 2: VECINO / USUARIO (INTERFAZ MÓVIL LED) ==================== -->
+    <div id="vecino-view" class="desktop-backdrop hidden">
+        <main class="phone-shell" aria-label="Simulador de aplicación móvil Alerta Segura">
+            <div class="phone-notch" aria-hidden="true">
+                <span class="notch-speaker"></span>
+                <span class="notch-camera"></span>
+            </div>
+
+            <header class="phone-header">
+                <div class="status-row">
+                    <span class="status-time" id="status-clock">09:50</span>
+                    <button type="button" class="switch-user-btn" id="vecino-logout-btn">
+                        <i data-lucide="log-out" class="icon-xs"></i>
+                        <span>Cambiar de Usuario / Salir</span>
+                    </button>
+                </div>
+
+                <!-- Identidad de Organización y Ubicación Interna del Vecino -->
+                <div class="vecino-org-banner">
+                    <div class="vecino-org-info">
+                        <strong id="vecino-org-nombre">Organización</strong>
+                        <span id="vecino-ubicacion-interna">Ubicación interna</span>
+                    </div>
+                    <span class="vecino-org-code" id="vecino-org-codigo">COD-0000</span>
+                </div>
+
+                <div class="gps-bar" id="gps-bar">
+                    <div class="gps-status-left">
+                        <span class="gps-dot" aria-hidden="true"></span>
+                        <div class="gps-text">
+                            <span class="gps-title" id="gps-status-title">GPS ACTIVO • COCHABAMBA</span>
+                            <span class="gps-coords" id="gps-coords-display">Cargando ubicación de tu entidad...</span>
+                        </div>
+                    </div>
+                    <select id="gps-preset-select" class="gps-preset-select" aria-label="Seleccionar ubicación"></select>
+                </div>
+            </header>
+
+            <div class="phone-screen" id="phone-screen">
+                <div class="brand-strip">
+                    <span class="brand-badge" id="vecino-user-label">VECINO CONECTADO</span>
+                    <span class="engine-badge" id="engine-status">Canal Activo</span>
+                </div>
+
+                <!-- Botón Principal SOS SafeNow -->
+                <section class="sos-section" aria-label="Botón de alerta SOS">
+                    <div class="sos-wrapper">
+                        <div class="sos-pulse-ring" aria-hidden="true"></div>
+                        <div class="sos-pulse-ring sos-pulse-ring-delay" aria-hidden="true"></div>
+
+                        <svg class="sos-progress-svg" viewBox="0 0 200 200" aria-hidden="true">
+                            <circle class="sos-progress-track" cx="100" cy="100" r="92"></circle>
+                            <circle class="sos-progress-bar" id="sos-progress-bar" cx="100" cy="100" r="92"></circle>
+                        </svg>
+
+                        <button
+                            type="button"
+                            id="sos-button"
+                            class="sos-button"
+                            aria-label="ALERTA SOS: mantener presionado 2 segundos o tocar para cuenta regresiva de 3 segundos"
+                        >
+                            <span class="sos-label">ALERTA</span>
+                            <span class="sos-sublabel" id="sos-sublabel">Mantén 2s o toca (3s)</span>
+                        </button>
+                    </div>
+                    <p class="sos-hint" id="sos-hint">
+                        Mantén presionado <strong>2 segundos</strong> para envío inmediato o toca para cuenta regresiva cancelable de <strong>3 segundos</strong>.
+                    </p>
+                </section>
+
+                <!-- Botón Secundario: Nota de Voz -->
+                <section class="voice-section" aria-label="Enviar nota de voz">
+                    <button
+                        type="button"
+                        id="voice-button"
+                        class="voice-button"
+                        aria-label="Enviar Nota de Voz"
+                    >
+                        <span class="voice-icon-wrap" aria-hidden="true">
+                            <i data-lucide="mic" class="icon-md"></i>
+                        </span>
+                        <span class="voice-text-group">
+                            <span class="voice-title" id="voice-title">Enviar Nota de Voz</span>
+                            <span class="voice-subtitle" id="voice-subtitle">Mantén presionado o toca (3–8 s)</span>
+                        </span>
+                    </button>
+
+                    <div class="recording-meter hidden" id="recording-meter">
+                        <div class="meter-row">
+                            <span class="rec-dot"></span>
+                            <span id="recording-timer">Grabando: 0.0 s / 8.0 s</span>
+                        </div>
+                        <div class="meter-track">
+                            <div class="meter-fill" id="recording-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="voice-fallback-row">
+                        <label for="audio-file-input" class="upload-link">
+                            ¿Sin micrófono? Subir audio (.wav / .ogg)
+                        </label>
+                        <input type="file" id="audio-file-input" accept=".wav,.ogg,.mp3,.flac,audio/*" hidden>
+                    </div>
+                </section>
+
+                <!-- Estado de Alerta Enviada (SOS) -->
+                <div class="sos-alert-banner hidden" id="sos-alert-banner" role="alert">
+                    <i data-lucide="siren" class="icon-md"></i>
+                    <span>ALERTA ENVIADA A SEGURIDAD Y CONTACTOS DE CONFIANZA</span>
+                </div>
+
+                <!-- Tarjeta de Resultado en Tiempo Real -->
+                <section class="result-card hidden" id="result-card" aria-live="polite">
+                    <div class="result-header">
+                        <span class="severity-badge" id="result-severity-badge">Criticidad Baja</span>
+                        <span class="result-source" id="result-source">Triaje Automático</span>
+                    </div>
+
+                    <p class="result-status-msg hidden" id="result-status-msg"></p>
+
+                    <div class="result-block">
+                        <span class="result-block-label">Transcripción de Voz</span>
+                        <p class="result-transcript" id="result-transcript">—</p>
+                    </div>
+
+                    <div class="result-metrics">
+                        <div class="metric-box">
+                            <span class="metric-label">Latencia (TMR)</span>
+                            <span class="metric-value" id="result-latency">0.00 s</span>
+                        </div>
+                        <div class="metric-box">
+                            <span class="metric-label">Palabras Clave</span>
+                            <span class="metric-value metric-keywords" id="result-keywords">—</span>
+                        </div>
+                    </div>
+
+                    <div class="result-gps-footer" id="result-gps-footer">
+                        GPS enviado: -17.3936, -66.1449
+                    </div>
+                </section>
+
+                <!-- Indicador de carga -->
+                <div class="processing-card hidden" id="processing-card">
+                    <div class="spinner" aria-hidden="true"></div>
+                    <div class="processing-text">
+                        <strong id="processing-title">Procesando alerta...</strong>
+                        <span>Analizando audio y nivel de prioridad</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Desplegable Inferior: Pruebas Dataset N=10 -->
+            <section class="dataset-drawer" id="dataset-drawer" aria-label="Panel de pruebas Dataset N=10">
+                <button
+                    type="button"
+                    class="drawer-toggle"
+                    id="drawer-toggle"
+                    aria-expanded="false"
+                    aria-controls="drawer-content"
+                >
+                    <span class="drawer-handle" aria-hidden="true"></span>
+                    <span class="drawer-title-row">
+                        <span class="drawer-title">Pruebas Dataset N=10</span>
+                        <span class="drawer-pill">10 audios .ogg</span>
+                    </span>
+                    <span class="drawer-chevron" id="drawer-chevron" aria-hidden="true">
+                        <i data-lucide="chevron-up" class="icon-sm"></i>
+                    </span>
+                </button>
+
+                <div class="drawer-content" id="drawer-content">
+                    <p class="drawer-desc">
+                        Toca cualquier audio de <code>audios_prueba/</code> para ejecutar el pipeline real en Python:
+                    </p>
+                    <ul class="dataset-list" id="dataset-list">
+                        {% for archivo in dataset_audios %}
+                        <li class="dataset-item">
+                            <button
+                                type="button"
+                                class="dataset-run-btn"
+                                data-archivo="{{ archivo }}"
+                            >
+                                <span class="dataset-index">{{ "%02d"|format(loop.index) }}</span>
+                                <span class="dataset-name">{{ archivo }}</span>
+                                <span class="dataset-action">Probar</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="dataset-play-btn"
+                                data-play="{{ archivo }}"
+                                title="Escuchar {{ archivo }}"
+                                aria-label="Escuchar {{ archivo }}"
+                            >
+                                <i data-lucide="play" class="icon-xs"></i>
+                            </button>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <audio id="dataset-audio-player" class="hidden"></audio>
+                </div>
+            </section>
+
+            <!-- Modal de Cuenta Regresiva Cancelable (3 segundos) -->
+            <div class="countdown-overlay hidden" id="countdown-overlay" role="dialog" aria-modal="true" aria-labelledby="countdown-title">
+                <div class="countdown-modal">
+                    <span class="countdown-tag">MODO PÁNICO SOS</span>
+                    <h2 id="countdown-title">Enviando alerta en...</h2>
+                    <div class="countdown-number" id="countdown-number">3</div>
+                    <p class="countdown-desc">Se enviará una alerta silenciosa de <strong>Criticidad Alta</strong> con tu ubicación GPS actual.</p>
+                    <button type="button" class="countdown-cancel-btn" id="countdown-cancel-btn">
+                        Cancelar Alerta
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== VISTA 3: CONSOLA DE PERSONAL DE SEGURIDAD ==================== -->
+    <div id="seguridad-view" class="security-backdrop hidden">
+        <div class="security-console">
+            <!-- Banner Fijo Superior de Alarma Crítica Activa (SafeNow) -->
+            <div id="sec-critical-alarm-banner" class="critical-alarm-banner hidden" role="alert" aria-live="assertive">
+                <div class="critical-alarm-left">
+                    <i data-lucide="siren" class="icon-lg critical-siren-icon"></i>
+                    <div class="critical-alarm-copy">
+                        <strong>Alarma Crítica Activa (Anulación de silencio/DND configurada para canal de emergencia)</strong>
+                        <span id="critical-alarm-detail">Alerta recibida en tiempo real — Requiere atención inmediata.</span>
+                    </div>
+                </div>
+                <button type="button" id="silence-alarm-btn" class="silence-alarm-btn">
+                    <i data-lucide="bell-off" class="icon-sm"></i>
+                    <span>Silenciar Alarma / Enterado</span>
+                </button>
+            </div>
+
+            <header class="sec-header">
+                <div class="sec-header-top">
+                    <div class="sec-org-meta">
+                        <span class="sec-role-tag" id="sec-tipo-entidad">Condominio</span>
+                        <h1 id="sec-nombre-entidad">Consola de Seguridad</h1>
+                    </div>
+
+                    <div class="sec-header-actions">
+                        <div class="ws-pill" id="ws-status-pill">
+                            <span class="ws-dot"></span>
+                            <span id="ws-status-text">Conectando...</span>
+                        </div>
+                        <button
+                            type="button"
+                            class="sec-channel-btn"
+                            id="sec-activate-channel-btn"
+                            title="Activar sonido de alarma crítica en el navegador"
+                        >
+                            <i data-lucide="volume-2" class="icon-xs"></i>
+                            <span id="sec-channel-btn-text">Activar Canal de Alarma Crítica</span>
+                        </button>
+                        <button type="button" class="switch-user-btn" id="sec-logout-btn">
+                            <i data-lucide="log-out" class="icon-xs"></i>
+                            <span>Cambiar de Usuario / Salir</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Código Único visible con botón para copiar + Contadores -->
+                <div class="sec-toolbar">
+                    <div class="code-share-box">
+                        <span class="code-share-label">Código Único para tu comunidad:</span>
+                        <strong class="code-share-value" id="sec-codigo-unico">COND-0000</strong>
+                        <button type="button" class="copy-code-btn" id="copy-code-btn">
+                            <i data-lucide="copy" class="icon-xs"></i>
+                            <span id="copy-code-text">Copiar Código</span>
+                        </button>
+                    </div>
+
+                    <div class="sec-counters" aria-label="Contadores de alertas por nivel">
+                        <div class="counter-chip counter-alta">
+                            <span class="counter-label">Criticidad Alta</span>
+                            <strong id="count-alta">0</strong>
+                        </div>
+                        <div class="counter-chip counter-media">
+                            <span class="counter-label">Criticidad Media</span>
+                            <strong id="count-media">0</strong>
+                        </div>
+                        <div class="counter-chip counter-baja">
+                            <span class="counter-label">Criticidad Baja</span>
+                            <strong id="count-baja">0</strong>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Banner Código Recién Creado -->
+            <div id="sec-welcome-code-banner" class="sec-welcome-banner hidden">
+                <div class="welcome-banner-left">
+                    <i data-lucide="check-circle-2" class="icon-sm"></i>
+                    <span>Organización creada con éxito. Comparte el código <strong id="sec-banner-code"></strong> con tus vecinos para que puedan registrarse.</span>
+                </div>
+                <button type="button" id="sec-banner-close" class="banner-close-btn" aria-label="Cerrar aviso">
+                    <i data-lucide="x" class="icon-sm"></i>
+                </button>
+            </div>
+
+            <!-- Mapa Táctico GIS en Tiempo Real (Leaflet.js + OpenStreetMap) -->
+            <section class="sec-map-section" aria-label="Mapa Táctico GIS en Tiempo Real">
+                <div class="sec-map-header">
+                    <div class="sec-map-title-group">
+                        <i data-lucide="map" class="icon-sm"></i>
+                        <div>
+                            <h2>Mapa Táctico GIS en Tiempo Real</h2>
+                            <span id="sec-map-subtitle">Incidentes activos (Pendiente / En camino) — Cochabamba</span>
+                        </div>
+                    </div>
+                    <div class="sec-map-controls">
+                        <div class="map-legend">
+                            <span class="legend-dot legend-alta"></span><span>Alta</span>
+                            <span class="legend-dot legend-media"></span><span>Media</span>
+                            <span class="legend-dot legend-baja"></span><span>Baja</span>
+                        </div>
+                        <button type="button" id="sec-map-center-btn" class="map-center-btn">
+                            <i data-lucide="crosshair" class="icon-xs"></i>
+                            <span>Centrar</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="sec-tactical-map" class="sec-tactical-map"></div>
+            </section>
+
+            <!-- Cola de Incidentes Ordenada Estrictamente por Prioridad -->
+            <main class="sec-queue-section">
+                <div class="sec-queue-head">
+                    <div class="sec-queue-title-block">
+                        <h2>Cola Priorizada de Incidentes</h2>
+                        <span class="queue-order-hint">Orden estricto: Criticidad Alta (Rojo) — Media (Amarillo) — Baja (Verde)</span>
+                    </div>
+                    <button type="button" id="export-excel-btn" class="export-excel-btn">
+                        <i data-lucide="file-spreadsheet" class="icon-sm"></i>
+                        <span id="export-excel-text">Exportar a Excel</span>
+                    </button>
+                </div>
+
+                <div id="sec-empty-state" class="sec-empty-state">
+                    <div class="sec-empty-icon">
+                        <i data-lucide="radio" class="icon-xl"></i>
+                    </div>
+                    <h3>Sin alertas registradas aún</h3>
+                    <p>Las alertas SOS y notas de voz de los vecinos vinculados al código <strong id="empty-org-code"></strong> aparecerán aquí al instante.</p>
+                </div>
+
+                <div id="sec-alert-list" class="sec-alert-list" aria-live="polite"></div>
+            </main>
+        </div>
+
+        <!-- Notificación Push Flotante Estilo SafeNow -->
+        <aside id="sec-push-toast" class="sec-push-toast hidden" role="alert" aria-live="assertive">
+            <div class="push-header">
+                <span class="severity-badge" id="push-severity-badge">Criticidad Alta</span>
+                <span class="push-live-tag">
+                    <i data-lucide="bell-ring" class="icon-xs"></i>
+                    <span>NUEVA ALERTA EN TIEMPO REAL</span>
+                </span>
+                <button type="button" id="push-close-btn" class="push-close-btn" aria-label="Cerrar notificación">
+                    <i data-lucide="x" class="icon-xs"></i>
+                </button>
+            </div>
+            <p class="push-transcript" id="push-transcript"></p>
+            <div class="push-reporter" id="push-reporter"></div>
+            <div class="push-gps" id="push-gps"></div>
+        </aside>
+    </div>
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
